@@ -1,0 +1,23 @@
+# Normalizar todos los archivos de texto a LF en el repositorio
+* text=auto eol=lf
+
+# Archivos Java / Maven / Web → siempre LF
+*.java       text eol=lf
+*.xml        text eol=lf
+*.html       text eol=lf
+*.css        text eol=lf
+*.js         text eol=lf
+*.json       text eol=lf
+*.md         text eol=lf
+*.properties text eol=lf
+*.gitignore  text eol=lf
+
+# Archivos binarios → nunca convertir
+*.jar        binary
+*.war        binary
+*.class      binary
+*.png        binary
+*.jpg        binary
+*.jpeg       binary
+*.ico        binary
+

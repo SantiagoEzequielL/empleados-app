@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gestión de Empleados</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f5; color: #333; min-height: 100vh; }
+    header { background: #521c78; color: #fff; padding: 18px 32px; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+    header h1 { font-size: 1.5rem; font-weight: 600; }
+    main { max-width: 1200px; margin: 32px auto; padding: 0 16px; display: grid; gap: 28px; }
+    .card { background: #fff; border-radius: 10px; padding: 28px 32px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+    .card h2 { font-size: 1.15rem; margin-bottom: 20px; color: #521c78; border-bottom: 2px solid #e8f0fe; padding-bottom: 10px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: .85rem; font-weight: 600; color: #555; }
+    .field input { border: 1.5px solid #ccc; border-radius: 6px; padding: 9px 12px; font-size: .95rem; transition: border-color .2s; }
+    .field input:focus { outline: none; border-color: #521c78; }
+    .field input.invalid { border-color: #e53935; }
+    .field-error { font-size: .78rem; color: #e53935; min-height: 14px; }
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 22px; border: none; border-radius: 6px; font-size: .95rem; font-weight: 600; cursor: pointer; transition: background .2s, opacity .2s; }
+    .btn-primary { background: #fbba00; color: #521c78; margin-top: 20px; }
+    .btn-secondary { background: #EFF1F4; color: #521c78; margin-top: 20px; }
+    .btn-primary:hover { background: #ffd459; }
+    .btn-danger { background: #e53935; color: #fff; padding: 6px 14px; font-size: .82rem; }
+    .btn-danger:hover { background: #b71c1c; }
+    .btn:disabled { opacity: .6; cursor: not-allowed; }
+    #global-message { border-radius: 7px; padding: 12px 18px; font-size: .9rem; display: none; margin-bottom: 16px; transition: opacity 0.5s ease; }
+    #global-message.success { background: #e8f5e9; color: #2e7d32; border: 1px solid #a5d6a7; }
+    #global-message.error   { background: #ffebee; color: #c62828; border: 1px solid #ef9a9a; }
+    #global-message ul { margin: 6px 0 0 16px; }
+    .table-wrapper { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    thead tr { background: #521c78; color: #fbba00; }
+    thead th { padding: 12px 14px; text-align: left; font-weight: 600; white-space: nowrap; }
+    tbody tr { border-bottom: 1px solid #eee; transition: background .15s; }
+    tbody tr:hover { background: #f5f8ff; }
+    tbody td { padding: 11px 14px; white-space: nowrap; }
+    .badge { background: #e8f0fe; color: #1a73e8; border-radius: 20px; padding: 3px 10px; font-size: .8rem; font-weight: 600; }
+    .empty-row td { text-align: center; color: #999; padding: 30px; }
+    .spinner { width: 28px; height: 28px; border: 3px solid #e8f0fe; border-top-color: #1a73e8; border-radius: 50%; animation: spin .7s linear infinite; margin: 20px auto; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    /* ── Modal de confirmación ───────────────────────────────────────────── */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+    .modal-overlay.hidden { display: none; }
+    .modal-box { background: #fff; border-radius: 10px; padding: 28px 32px; max-width: 380px; width: 90%; box-shadow: 0 8px 32px rgba(0,0,0,.2); text-align: center; }
+    .modal-box p { margin-bottom: 20px; font-size: 1rem; color: #333; line-height: 1.5; }
+    .modal-actions { display: flex; gap: 12px; justify-content: center; }
+  </style>
+</head>
+<body>
+
+<header><h1>Gestión de Empleados</h1></header>
+
+<!-- Modal de confirmación -->
+<div id="modal-confirmar" class="modal-overlay hidden" role="dialog" aria-modal="true">
+  <div class="modal-box">
+    <p id="modal-mensaje">¿Está seguro?</p>
+    <div class="modal-actions">
+      <button id="modal-btn-ok"     class="btn btn-danger">Confirmar</button>
+      <button id="modal-btn-cancel" class="btn btn-secondary" style="margin-top:0">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<main>
+  <!-- Formulario -->
+  <section class="card">
+    <h2>Agregar Nuevo Empleado</h2>
+    <div id="global-message"></div>
+    <form id="form-empleado" novalidate>
+      <div class="form-grid">
+        <div class="field">
+          <label for="nombre">Nombre *</label>
+          <input type="text" id="nombre" placeholder="Ej: Juan" />
+          <span class="field-error" id="err-nombre"></span>
+        </div>
+        <div class="field">
+          <label for="apellido">Apellido *</label>
+          <input type="text" id="apellido" placeholder="Ej: Pérez" />
+          <span class="field-error" id="err-apellido"></span>
+        </div>
+        <div class="field">
+          <label for="rut">RUT/DNI *</label>
+          <input type="text" id="rut" placeholder="Ej: 12.345.678-9" maxlength="12" />
+          <span class="field-error" id="err-rut"></span>
+        </div>
+        <div class="field">
+          <label for="cargo">Cargo *</label>
+          <input type="text" id="cargo" placeholder="Ej: Desarrollador" />
+          <span class="field-error" id="err-cargo"></span>
+        </div>
+        <div class="field">
+          <label for="salarioBase">Salario Base * ($)</label>
+          <input type="number" id="salarioBase" placeholder="Mín. 400.000" min="0" step="1000" />
+          <span class="field-error" id="err-salarioBase"></span>
+        </div>
+        <div class="field">
+          <label for="bono">Bono ($)</label>
+          <input type="number" id="bono" placeholder="0" min="0" step="1000" value="0" />
+          <span class="field-error" id="err-bono"></span>
+        </div>
+        <div class="field">
+          <label for="descuentos">Descuentos ($)</label>
+          <input type="number" id="descuentos" placeholder="0" min="0" step="1000" value="0" />
+          <span class="field-error" id="err-descuentos"></span>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary" id="btn-agregar">Agregar Empleado</button>
+    </form>
+  </section>
+
+  <!-- Tabla -->
+  <section class="card">
+    <h2>Lista de Empleados</h2>
+    <div class="table-wrapper">
+      <table id="tabla-empleados">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nombre</th>
+            <th>Apellido</th>
+            <th>RUT</th>
+            <th>Cargo</th>
+            <th>Salario Base</th>
+            <th>Bono</th>
+            <th>Descuentos</th>
+            <th>Líquido</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-empleados">
+          <tr><td colspan="10"><div class="spinner"></div></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+/**
+ * Módulo de Gestión de Empleados.
+ * IIFE: evita contaminar el scope global con variables y funciones internas.
+ */
+(function () {
+  'use strict';
+
+  const API_URL = 'api/empleados';
+
+  // ── Formato ───────────────────────────────────────────────────────────────
+  function formatMoney(n) {
+    return '$' + Number(n).toLocaleString('es-CL');
+  }
+  function escapeHtml(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function capitalize(str) {
+    return String(str).toLowerCase().replace(/\b\w/g, function(c) { return c.toUpperCase(); });
+  }
+  function formatRut(rut) {
+    const clean = String(rut).replace(/\./g, '').replace(/-/g, '');
+    if (clean.length < 2) return clean;
+    return clean.slice(0, -1) + '-' + clean.slice(-1).toUpperCase();
+  }
+
+  // ── Validación RUT chileno ────────────────────────────────────────────────
+  function validarFormatoRut(rut) {
+    const clean = rut.replace(/\./g, '').replace(/-/g, '').toUpperCase();
+    if (!/^\d{7,8}[0-9K]$/.test(clean)) return false;
+    const cuerpo = clean.slice(0, -1);
+    const dv = clean.slice(-1);
+    let suma = 0, multiplo = 2;
+    for (let i = cuerpo.length - 1; i >= 0; i--) {
+      suma += parseInt(cuerpo[i]) * multiplo;
+      multiplo = multiplo < 7 ? multiplo + 1 : 2;
+    }
+    const dvCalc = 11 - (suma % 11);
+    const dvEsp = dvCalc === 11 ? '0' : dvCalc === 10 ? 'K' : String(dvCalc);
+    return dv === dvEsp;
+  }
+
+  // ── Errores de campo ──────────────────────────────────────────────────────
+  function clearErrors() {
+    document.querySelectorAll('.field-error').forEach(function(el) { el.textContent = ''; });
+    document.querySelectorAll('.field input').forEach(function(el) { el.classList.remove('invalid'); });
+    hideGlobalMessage();
+  }
+  function setFieldError(fieldId, msg) {
+    const input = document.getElementById(fieldId);
+    const errEl = document.getElementById('err-' + fieldId);
+    if (input) input.classList.add('invalid');
+    if (errEl) errEl.textContent = msg;
+  }
+
+  // ── Validación del formulario ─────────────────────────────────────────────
+  function validateForm() {
+    clearErrors();
+    let valid = true;
+    const nombre      = document.getElementById('nombre').value.trim();
+    const apellido    = document.getElementById('apellido').value.trim();
+    const rut         = document.getElementById('rut').value.trim();
+    const cargo       = document.getElementById('cargo').value.trim();
+    const salarioVal  = document.getElementById('salarioBase').value;
+    const salarioBase = parseFloat(salarioVal) || 0;
+    const bono        = parseFloat(document.getElementById('bono').value) || 0;
+    const descuentos  = parseFloat(document.getElementById('descuentos').value) || 0;
+
+    if (!nombre)   { setFieldError('nombre',   'El nombre es obligatorio.');    valid = false; }
+    if (!apellido) { setFieldError('apellido', 'El apellido es obligatorio.');  valid = false; }
+
+    if (!rut) {
+      setFieldError('rut', 'El RUT/DNI es obligatorio.'); valid = false;
+    } else if (!validarFormatoRut(rut)) {
+      setFieldError('rut', 'Formato de RUT inválido. Ej: 12.345.678-9'); valid = false;
+    }
+
+    if (!cargo) { setFieldError('cargo', 'El cargo es obligatorio.'); valid = false; }
+
+    if (!salarioVal) {
+      setFieldError('salarioBase', 'El salario base es obligatorio.'); valid = false;
+    } else if (salarioBase < 400000) {
+      setFieldError('salarioBase', 'El salario base mínimo es $400.000.'); valid = false;
+    }
+
+    if (bono < 0) {
+      setFieldError('bono', 'El bono no puede ser negativo.'); valid = false;
+    } else if (salarioBase >= 400000 && bono > salarioBase * 0.5) {
+      setFieldError('bono', 'El bono no puede superar el 50% del salario (' + formatMoney(salarioBase * 0.5) + ').'); valid = false;
+    }
+
+    if (descuentos < 0) {
+      setFieldError('descuentos', 'Los descuentos no pueden ser negativos.'); valid = false;
+    } else if (descuentos > salarioBase) {
+      setFieldError('descuentos', 'Los descuentos no pueden superar el salario base.'); valid = false;
+    }
+
+    return valid;
+  }
+
+  // ── Mensajes globales ─────────────────────────────────────────────────────
+  let _mensajeTimer = null;
+
+  function showGlobalMessage(type, content) {
+    const el = document.getElementById('global-message');
+
+    // Cancelar timer anterior si hay un mensaje previo aún visible
+    if (_mensajeTimer) {
+      clearTimeout(_mensajeTimer);
+      _mensajeTimer = null;
+    }
+
+    // Mostrar con opacidad completa
+    el.style.opacity = '1';
+    el.className = type;
+    el.style.display = 'block';
+    if (Array.isArray(content)) {
+      el.innerHTML = '<strong>Se encontraron errores:</strong><ul>' +
+        content.map(function(e) { return '<li>' + escapeHtml(e) + '</li>'; }).join('') + '</ul>';
+    } else {
+      el.textContent = content;
+    }
+    el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+    // A los 4.5s inicia el fade-out (0.5s de transición CSS), luego oculta
+    _mensajeTimer = setTimeout(function () {
+      el.style.opacity = '0';
+      setTimeout(function () {
+        hideGlobalMessage();
+        _mensajeTimer = null;
+      }, 500);
+    }, 4500);
+  }
+
+  function hideGlobalMessage() {
+    const el = document.getElementById('global-message');
+    el.style.opacity = '1';
+    el.style.display = 'none';
+    el.innerHTML = '';
+  }
+
+  // ── Modal de confirmación ───────────────────
+  /**
+   * Muestra un modal de confirmación en el DOM.
+   * @param {string} mensaje - Texto a mostrar.
+   * @param {Function} onConfirm - Callback ejecutado si el usuario confirma.
+   */
+  function mostrarModal(mensaje, onConfirm) {
+    const overlay  = document.getElementById('modal-confirmar');
+    const msgEl    = document.getElementById('modal-mensaje');
+    const btnOk    = document.getElementById('modal-btn-ok');
+    const btnCanel = document.getElementById('modal-btn-cancel');
+
+    msgEl.textContent = mensaje;
+    overlay.classList.remove('hidden');
+
+    // Clonar botones para eliminar listeners anteriores (evita duplicados)
+    const newOk     = btnOk.cloneNode(true);
+    const newCancel = btnCanel.cloneNode(true);
+    btnOk.replaceWith(newOk);
+    btnCanel.replaceWith(newCancel);
+
+    function cerrar() { overlay.classList.add('hidden'); }
+
+    newOk.addEventListener('click', function () { cerrar(); onConfirm(); });
+    newCancel.addEventListener('click', cerrar);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) cerrar();
+    });
+  }
+
+  // ── GET: Cargar tabla ─────────────────────────────────────────────────────
+  function cargarEmpleados() {
+    const tbody = document.getElementById('tbody-empleados');
+    tbody.innerHTML = '<tr><td colspan="10"><div class="spinner"></div></td></tr>';
+
+    fetch(API_URL)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (empleados) { renderTabla(empleados); })
+      .catch(function (err) {
+        tbody.innerHTML = '<tr class="empty-row"><td colspan="10">⚠️ No se pudo cargar la lista de empleados.</td></tr>';
+        console.error('cargarEmpleados:', err);
+      });
+  }
+
+  function renderTabla(empleados) {
+    const tbody = document.getElementById('tbody-empleados');
+    if (!empleados || empleados.length === 0) {
+      tbody.innerHTML = '<tr class="empty-row"><td colspan="10">No hay empleados registrados aún.</td></tr>';
+      return;
+    }
+    // data-id en el botón → event delegation, sin onclick inline
+    tbody.innerHTML = empleados.map(function (emp) {
+      const liquido = emp.salarioBase + emp.bono - emp.descuentos;
+      return '<tr>' +
+        '<td>' + emp.id + '</td>' +
+        '<td>' + escapeHtml(capitalize(emp.nombre)) + '</td>' +
+        '<td>' + escapeHtml(capitalize(emp.apellido)) + '</td>' +
+        '<td><span class="badge">' + escapeHtml(formatRut(emp.rut)) + '</span></td>' +
+        '<td>' + escapeHtml(emp.cargo) + '</td>' +
+        '<td>' + formatMoney(emp.salarioBase) + '</td>' +
+        '<td>' + formatMoney(emp.bono) + '</td>' +
+        '<td>' + formatMoney(emp.descuentos) + '</td>' +
+        '<td><strong>' + formatMoney(liquido) + '</strong></td>' +
+        '<td><button class="btn btn-danger" data-id="' + emp.id + '">🗑 Eliminar</button></td>' +
+        '</tr>';
+    }).join('');
+  }
+
+  // ── POST: Agregar empleado ────────────────────────────────────────────────
+  document.getElementById('form-empleado').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    const empleado = {
+      nombre:      document.getElementById('nombre').value.trim(),
+      apellido:    document.getElementById('apellido').value.trim(),
+      rut:         document.getElementById('rut').value.trim(),
+      cargo:       document.getElementById('cargo').value.trim(),
+      salarioBase: parseFloat(document.getElementById('salarioBase').value),
+      bono:        parseFloat(document.getElementById('bono').value)       || 0,
+      descuentos:  parseFloat(document.getElementById('descuentos').value) || 0
+    };
+
+    const btn = document.getElementById('btn-agregar');
+    btn.disabled = true;
+    btn.textContent = '⏳ Guardando...';
+
+    fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(empleado)
+    })
+    .then(function (res) {
+      return res.json().then(function (data) { return { status: res.status, data }; });
+    })
+    .then(function (result) {
+      if (result.status === 201) {
+        showGlobalMessage('success',
+          'Empleado "' + result.data.nombre + ' ' + result.data.apellido + '" agregado correctamente.');
+        document.getElementById('form-empleado').reset();
+        document.getElementById('bono').value = '0';
+        document.getElementById('descuentos').value = '0';
+        cargarEmpleados();
+      } else {
+        const errores = result.data.errores;
+        showGlobalMessage('error',
+          (errores && errores.length > 0)
+            ? errores
+            : result.data.error || result.data.mensaje || 'Error desconocido del servidor.');
+      }
+    })
+    .catch(function (err) {
+      showGlobalMessage('error', 'Error de conexión. Verifique que el servidor esté activo.');
+      console.error('crearEmpleado:', err);
+    })
+    .finally(function () {
+      btn.disabled = false;
+      btn.textContent = '➕ Agregar Empleado';
+    });
+  });
+
+  // ── DELETE via event delegation ───────────────────────────────────────────
+  // Un solo listener en el tbody maneja todos los botones presentes y futuros.
+  document.getElementById('tbody-empleados').addEventListener('click', function (e) {
+    const btn = e.target.closest('button[data-id]');
+    if (!btn) return;
+
+    const id = parseInt(btn.dataset.id, 10);
+
+    mostrarModal(
+      '¿Desea eliminar al empleado con ID ' + id + '? Esta acción no se puede deshacer.',
+      function () { ejecutarEliminar(id, btn); }
+    );
+  });
+
+  function ejecutarEliminar(id, btnEl) {
+    btnEl.disabled = true;
+    btnEl.textContent = '⏳';
+
+    fetch(API_URL + '/' + id, { method: 'DELETE' })
+      .then(function (res) {
+        return res.json().then(function (data) { return { status: res.status, data }; });
+      })
+      .then(function (result) {
+        if (result.status === 200) {
+          cargarEmpleados();
+        } else {
+          showGlobalMessage('error', result.data.error || 'Error al eliminar el empleado.');
+          btnEl.disabled = false;
+          btnEl.textContent = '🗑 Eliminar';
+        }
+      })
+      .catch(function (err) {
+        showGlobalMessage('error', 'Error de conexión al intentar eliminar.');
+        btnEl.disabled = false;
+        btnEl.textContent = '🗑 Eliminar';
+        console.error('eliminarEmpleado:', err);
+      });
+  }
+
+  // ── Carga inicial ─────────────────────────────────────────────────────────
+  cargarEmpleados();
+
+})();
+</script>
+</body>
+</html>
